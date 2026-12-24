@@ -376,25 +376,62 @@ def _emit_solve_gepp(asm: Arm64Asm, fn_label: str = "_solve_gepp") -> None:
     asm.mov(20, 0)  # x20 = A
     asm.mov(21, 1)  # x21 = b
     asm.mov(22, 2)  # x22 = n
-    asm.ldr_d_lit(7, piv_eps_lbl)  # d7 = 1e-14
+    asm.ldr_d_lit(7, piv_eps_lbl)  # d7 = 1e-14 (relative scale factor)
+
+    fail_lbl = f"{fn_label}_fail"
+
+    # Scan A (n*n) and b (n) for non-finite values (NaN and +/-Inf) and compute max_a = max|A|
+    asm.eor_v16b(6, 6, 6)  # d6 = max_a = 0.0
+    asm.mul(10, 22, 22)    # x10 = n * n
+    asm.movz(9, 0)
+    sc_a = f"{fn_label}_sc_a"
+    sc_a_done = f"{fn_label}_sc_a_done"
+    asm.label(sc_a)
+    asm.cmp(9, 10)
+    asm.b_cond("hs", sc_a_done)
+    asm.ldr_d_reg_lsl3(0, 20, 9)
+    _emit_check_f64_finite_reg(asm, 0, 11, 12, 13, fail_lbl)
+    asm.fabs_d(0, 0)
+    asm.fmax_d(6, 6, 0)
+    asm.add_imm(9, 9, 1)
+    asm.b(sc_a)
+    asm.label(sc_a_done)
+
+    asm.movz(9, 0)
+    sc_b = f"{fn_label}_sc_b"
+    sc_b_done = f"{fn_label}_sc_b_done"
+    asm.label(sc_b)
+    asm.cmp(9, 22)
+    asm.b_cond("hs", sc_b_done)
+    asm.ldr_d_reg_lsl3(0, 21, 9)
+    _emit_check_f64_finite_reg(asm, 0, 11, 12, 13, fail_lbl)
+    asm.add_imm(9, 9, 1)
+    asm.b(sc_b)
+    asm.label(sc_b_done)
+
+    # Require max_a > 0.0 and compute scale-aware threshold d7 = max_a * 1e-14
+    asm.fcmp_d_zero(6)
+    ma_ok = f"{fn_label}_ma_ok"
+    asm.b_cond("gt", ma_ok)
+    asm.b(fail_lbl)
+    asm.label(ma_ok)
+    asm.fmul_d(7, 6, 7)
 
     asm.movz(23, 0)
     k_loop = f"{fn_label}_k_loop"
     k_done = f"{fn_label}_k_done"
-    fail_lbl = f"{fn_label}_fail"
 
     asm.label(k_loop)
     asm.cmp(23, 22)
     asm.b_cond("hs", k_done)
 
-    # Pivot search in column k
+    # Pivot search in column k (rejects BOTH NaN and +/-Inf)
     asm.mov(24, 23)
     asm.mul(9, 23, 22)
     asm.add(9, 9, 23)
     asm.ldr_d_reg_lsl3(0, 20, 9)
+    _emit_check_f64_finite_reg(asm, 0, 11, 12, 13, fail_lbl)
     asm.fabs_d(0, 0)
-    asm.fcmp_d(0, 0)
-    asm.b_cond("vs", fail_lbl)
 
     asm.add_imm(10, 23, 1)
     piv_loop = f"{fn_label}_piv_loop"
@@ -405,9 +442,8 @@ def _emit_solve_gepp(asm: Arm64Asm, fn_label: str = "_solve_gepp") -> None:
     asm.mul(11, 10, 22)
     asm.add(11, 11, 23)
     asm.ldr_d_reg_lsl3(1, 20, 11)
+    _emit_check_f64_finite_reg(asm, 1, 12, 13, 14, fail_lbl)
     asm.fabs_d(1, 1)
-    asm.fcmp_d(1, 1)
-    asm.b_cond("vs", fail_lbl)
     asm.fcmp_d(1, 0)
     piv_next = f"{fn_label}_piv_next"
     asm.b_cond("ls", piv_next)
@@ -418,7 +454,7 @@ def _emit_solve_gepp(asm: Arm64Asm, fn_label: str = "_solve_gepp") -> None:
     asm.b(piv_loop)
     asm.label(piv_done)
 
-    # Check |pivot| > 1e-14 (ordered gt; false on NaN!)
+    # Check finite |pivot| > scale-aware threshold (max_a * 1e-14)
     asm.fcmp_d(0, 7)
     piv_ok = f"{fn_label}_piv_ok"
     asm.b_cond("gt", piv_ok)
@@ -468,6 +504,7 @@ def _emit_solve_gepp(asm: Arm64Asm, fn_label: str = "_solve_gepp") -> None:
     asm.add(12, 11, 23)
     asm.ldr_d_reg_lsl3(4, 20, 12)
     asm.fdiv_d(4, 4, 2)  # factor
+    _emit_check_f64_finite_reg(asm, 4, 12, 13, 14, fail_lbl)
 
     asm.ldr_d_reg_lsl3(5, 21, 10)
     asm.fmsub_d(5, 4, 3, 5)
@@ -1863,6 +1900,15 @@ def _emit_run_single_estimation(asm: Arm64Asm, fn_label: str = "_run_single_est"
     asm.b(phi_l)
     asm.label(phi_d)
 
+    # Verify Stage-1 fitted phi_hat is completely finite (catch X1 * gamma overflow)
+    asm.ldr(0, 19, CTX_P_PHI)
+    asm.mov(1, 20)
+    asm.bl("_check_finite_arr")
+    phi_fin_ok = f"{fn_label}_phi_fin_ok"
+    asm.cbz(0, phi_fin_ok)
+    emit_exit(asm, 13)
+    asm.label(phi_fin_ok)
+
     # Gather active phi_cur[r] = phi[cur_lag_cur[r]] and phi_prev[r] = phi[cur_lag_prev[r]]
     asm.ldr(20, 19, CTX_CUR_N_LAG)  # x20 = cur_n_lag
     asm.ldr(9, 19, CTX_P_PHI)
@@ -2260,6 +2306,13 @@ def build_prodfn_arm64(out_path: pathlib.Path | None = None) -> dict:
     asm.b_cond("ls", mi_hi)
     emit_exit(asm, 10)
     asm.label(mi_hi)
+
+    asm.ldr(12, 22, 88)  # flags: only bit 0 (FLAG_EVAL_ONLY=1) is defined
+    asm.cmp_imm(12, 1)
+    flags_ok = "_flags_ok"
+    asm.b_cond("ls", flags_ok)
+    emit_exit(asm, 10)
+    asm.label(flags_ok)
 
     asm.ldr(12, 22, 120)  # reserved == 0
     res_ok = "_res_ok"
@@ -2769,10 +2822,20 @@ def build_prodfn_arm64(out_path: pathlib.Path | None = None) -> dict:
     asm.mov(2, 27)
     asm.bl("_copy_f64_neon")
 
-    asm.add_imm(0, 20, 72)
-    asm.add(0, 0, 27, shift_lsl=3)
-    asm.mov(1, 27)
-    asm.bl("_zero_f64_neon")
+    # Default boot_se[0..D-1] = quiet NaN (undefined for B <= 1; overwritten when B >= 2)
+    asm.add_imm(9, 20, 72)
+    asm.add(9, 9, 27, shift_lsl=3)
+    asm.mov_imm64(10, 0x7FF8000000000000)
+    asm.movz(11, 0)
+    nan_se_l = "_nan_se_l"
+    nan_se_d = "_nan_se_d"
+    asm.label(nan_se_l)
+    asm.cmp(11, 27)
+    asm.b_cond("hs", nan_se_d)
+    asm.str_reg_lsl3(10, 9, 11)
+    asm.add_imm(11, 11, 1)
+    asm.b(nan_se_l)
+    asm.label(nan_se_d)
 
     asm.add_imm(21, 20, 72)
     asm.add(21, 21, 27, shift_lsl=4)  # out_phi

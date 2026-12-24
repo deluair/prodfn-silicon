@@ -39,7 +39,7 @@ MUTED = "#94A3B8"
 C_ARM = "#38BDF8"     # Cyan-blue (Raw ARM64 NEON)
 C_NEONC = "#4ADE80"   # Emerald (NEON-Intrinsics C)
 C_SCALAR = "#FBBF24"  # Amber (Scalar C -O3)
-C_PY = "#F87171"      # Coral (Python NumPy/SciPy)
+C_PY = "#F87171"      # Coral (Python NumPy Reference)
 C_OLS = "#94A3B8"
 C_OP = "#FBBF24"
 C_LP = "#4ADE80"
@@ -85,34 +85,39 @@ def main() -> None:
         }
     )
 
-    fig = plt.figure(figsize=(15.5, 8.2), dpi=200)
-    gs = GridSpec(2, 2, figure=fig, width_ratios=[1.08, 1.0], height_ratios=[1.0, 1.08], hspace=0.38, wspace=0.25)
+    fig = plt.figure(figsize=(15.5, 8.4), dpi=200)
+    gs = GridSpec(2, 2, figure=fig, width_ratios=[1.08, 1.0], height_ratios=[1.0, 1.08], hspace=0.40, wspace=0.25)
 
     # =========================================================================
-    # Top-Left: Chilean Plant Implied Log TFP Distribution (centered around median for comparison)
+    # Top-Left: Chilean Plant Implied Log TFP Dispersion (explicitly noting OLS vs control-function defs)
     # =========================================================================
     ax_tfp = fig.add_subplot(gs[0, 0])
     est_styles = [
-        ("OLS", C_OLS, "--", "OLS (residual)"),
-        ("OP", C_OP, "-", "OP (1996, inv proxy)"),
-        ("LP", C_LP, "-", "LP (2003, mat proxy)"),
-        ("ACF", C_ACF, "-", "ACF (2015, GMM)"),
+        ("OLS", C_OLS, "--", "OLS: Y−Xβ̂ (incl. ε̂)"),
+        ("OP", C_OP, "-", "OP: φ̂−Xβ̂ (inv proxy)"),
+        ("LP", C_LP, "-", "LP: φ̂−Xβ̂ (mat proxy)"),
+        ("ACF", C_ACF, "-", "ACF: φ̂−Xβ̂ (LP-init)"),
     ]
-    # Plot raw demeaned log TFP so distribution shape & dispersion (p90-p10) compare directly
     xs = np.linspace(-3.0, 3.2, 260)
     for name, col, ls, label in est_styles:
         vals = tfp[name] - np.mean(tfp[name])
         sd = float(np.std(vals, ddof=1))
-        # Gaussian KDE (Silverman bandwidth)
         bw = 1.06 * sd * (len(vals) ** -0.2)
         diff = (xs[:, None] - vals[None, :]) / bw
         dens = np.mean(np.exp(-0.5 * diff * diff), axis=1) / (bw * np.sqrt(2.0 * np.pi))
         p90_10 = bench["empirical_estimates"][name]["omega_summary"]["p90_p10"]
-        ax_tfp.plot(xs, dens, color=col, linestyle=ls, linewidth=2.1, label=f"{label}  (P90-P10={p90_10:.2f})")
+        ax_tfp.plot(xs, dens, color=col, linestyle=ls, linewidth=2.1, label=f"{label}  (P90−P10={p90_10:.2f})")
         if name == "ACF":
             ax_tfp.fill_between(xs, 0, dens, color=col, alpha=0.14)
 
-    ax_tfp.set_title("Chilean Plants Implied Log TFP Dispersion (Demeaned, N=2,544)", fontsize=11.5, fontweight="bold", pad=10, loc="left")
+    n_obs = bench["dataset"]["n_obs"]
+    ax_tfp.set_title(
+        f"Chilean Plants Demeaned Log TFP (N={n_obs:,}; OLS includes ε̂, OP/LP/ACF purge ε̂)",
+        fontsize=10.6,
+        fontweight="bold",
+        pad=10,
+        loc="left",
+    )
     ax_tfp.set_xlabel("Log TFP Deviation from Sample Mean (ω̂ − μ)", fontsize=9.5)
     ax_tfp.set_ylabel("Kernel Density", fontsize=9.5)
     ax_tfp.grid(True, color=GRID, linewidth=0.7, alpha=0.7)
@@ -120,19 +125,24 @@ def main() -> None:
     ax_tfp.set_ylim(bottom=0.0)
     ax_tfp.spines["top"].set_visible(False)
     ax_tfp.spines["right"].set_visible(False)
-    ax_tfp.legend(frameon=True, facecolor="#0D1420", edgecolor=GRID, fontsize=8.0, loc="upper right")
+    ax_tfp.legend(frameon=True, facecolor="#0D1420", edgecolor=GRID, fontsize=7.8, loc="upper right")
 
     # =========================================================================
-    # Bottom-Left: Factor Elasticities (fX1, fX2, sX) with 95% CIs (B=1,000)
+    # Bottom-Left: Factor Elasticities (OLS: analytic clustered; OP/LP/ACF: B=1,000 bootstrap)
     # =========================================================================
     ax_el = fig.add_subplot(gs[1, 0])
     params = ["Skilled Labor\n(fX1)", "Unskilled Labor\n(fX2)", "Capital\n(sX)"]
     x_pos = np.arange(len(params))
     width = 0.19
     offsets = [-1.5 * width, -0.5 * width, 0.5 * width, 1.5 * width]
-    est_keys = [("OLS", C_OLS), ("OP", C_OP), ("LP", C_LP), ("ACF", C_ACF)]
+    est_keys = [
+        ("OLS", C_OLS, "OLS (analytic SE)"),
+        ("OP", C_OP, "OP (boot)"),
+        ("LP", C_LP, "LP (boot)"),
+        ("ACF", C_ACF, "ACF* (boot)"),
+    ]
 
-    for (ek, col), off in zip(est_keys, offsets, strict=True):
+    for (ek, col, leg_lbl), off in zip(est_keys, offsets, strict=True):
         emp = bench["empirical_estimates"][ek]
         betas = np.array(emp["beta_hat"], dtype=float)
         ses = np.array(emp["se"], dtype=float)
@@ -143,7 +153,7 @@ def main() -> None:
             width=width * 0.92,
             color=col,
             alpha=0.88,
-            label=ek,
+            label=leg_lbl,
             zorder=3,
         )
         ax_el.errorbar(
@@ -167,16 +177,32 @@ def main() -> None:
                 color=TEXT,
             )
 
-    ax_el.set_title("Factor Elasticities & 95% CIs (Firm-Clustered Bootstrap, B=1,000)", fontsize=11.5, fontweight="bold", pad=10, loc="left")
+    ax_el.set_title(
+        "Factor Elasticities & 95% Normal CIs (OLS: Clustered; OP/LP/ACF*: B=1,000 Boot)",
+        fontsize=10.5,
+        fontweight="bold",
+        pad=10,
+        loc="left",
+    )
     ax_el.set_xticks(x_pos)
     ax_el.set_xticklabels(params, fontsize=9.5, color=TEXT)
     ax_el.set_ylabel("Output Elasticity (β̂)", fontsize=9.5)
-    ax_el.set_ylim(-0.06, 0.62)
+    ax_el.set_ylim(-0.07, 0.63)
     ax_el.axhline(0.0, color=MUTED, linewidth=0.75, linestyle=":")
     ax_el.grid(True, axis="y", color=GRID, linewidth=0.7, alpha=0.7, zorder=0)
     ax_el.spines["top"].set_visible(False)
     ax_el.spines["right"].set_visible(False)
-    ax_el.legend(frameon=True, facecolor="#0D1420", edgecolor=GRID, fontsize=8.5, ncol=4, loc="upper right")
+    ax_el.legend(frameon=True, facecolor="#0D1420", edgecolor=GRID, fontsize=7.6, ncol=2, loc="upper right")
+    ax_el.text(
+        0.01,
+        0.025,
+        "*ACF SEs are basin-conditional (LP-init); skilled-labor 95% CI includes 0.",
+        transform=ax_el.transAxes,
+        fontsize=7.3,
+        color=MUTED,
+        va="bottom",
+        ha="left",
+    )
 
     # =========================================================================
     # Right (full height): B=1,000 Firm-Clustered Bootstrap Throughput Comparison
@@ -186,11 +212,12 @@ def main() -> None:
     m_keys = ["OP", "LP", "ACF"]
     y_pos = np.arange(len(methods))
     h = 0.19
+    bin_kb = bench["binary"]["total_bytes"] / 1000.0
     eng_specs = [
-        ("arm64_neon", "Raw ARM64 NEON (0 libc, 16.6 KB)", C_ARM, -1.5 * h),
+        ("arm64_neon", f"Raw ARM64 NEON (0 libc, {bin_kb:.1f} KB)", C_ARM, -1.5 * h),
         ("neon_c", "NEON-Intrinsics C (-O3 -mcpu=native)", C_NEONC, -0.5 * h),
         ("scalar_c", "Scalar C (-O3 -mcpu=native)", C_SCALAR, 0.5 * h),
-        ("python_numpy", "Python NumPy/SciPy Oracle", C_PY, 1.5 * h),
+        ("python_numpy", "Python NumPy Reference (uncompacted)", C_PY, 1.5 * h),
     ]
 
     max_bps = 0.0
@@ -208,7 +235,7 @@ def main() -> None:
             zorder=3,
         )
         for bar, bps, ms in zip(bars, bps_vals, ms_vals, strict=True):
-            ms_txt = f"{ms:.0f} ms" if ms < 1000.0 else f"{ms/1000.0:.2f} s"
+            ms_txt = f"{ms:.0f} ms" if ms < 1000.0 else f"{ms / 1000.0:.2f} s"
             ax_tp.text(
                 bps * 1.12,
                 bar.get_y() + bar.get_height() / 2.0,
@@ -221,16 +248,16 @@ def main() -> None:
             )
 
     ax_tp.set_xscale("log")
-    ax_tp.set_xlim(50.0, max_bps * 9.0)
-    ax_tp.set_ylim(2.85, -0.62)
+    ax_tp.set_xlim(50.0, max_bps * 9.5)
+    ax_tp.set_ylim(2.88, -0.62)
     ax_tp.set_yticks(y_pos)
     ax_tp.set_yticklabels(methods, fontsize=10.0, color=TEXT, fontweight="bold")
     ax_tp.set_xlabel("Firm-Clustered Bootstrap Throughput (replications / sec, log scale)", fontsize=9.8)
     cpu = bench["hardware"]["cpu_brand"]
     reps = bench["benchmarks_b1000"]["ACF"]["reps"]
     ax_tp.set_title(
-        f"B=1,000 Bootstrap Throughput ({cpu}, median of {reps} reps)",
-        fontsize=11.3,
+        f"B=1,000 Bootstrap Throughput ({cpu}, median of {reps} randomized reps)",
+        fontsize=10.8,
         fontweight="bold",
         pad=10,
         loc="left",
@@ -242,18 +269,17 @@ def main() -> None:
         frameon=True,
         facecolor="#0D1420",
         edgecolor=GRID,
-        fontsize=8.0,
+        fontsize=7.8,
         loc="lower left",
         bbox_to_anchor=(0.01, 0.015),
     )
 
-    # Speedup annotation box cleanly placed in open bottom-right space (zero overlap!)
     acf_b = bench["benchmarks_b1000"]["ACF"]
     lp_b = bench["benchmarks_b1000"]["LP"]
     op_b = bench["benchmarks_b1000"]["OP"]
     summary_txt = (
         f"ACF (B=1,000) ARM64 Speedups:\n"
-        f"  vs Python Oracle : {acf_b['speedup_arm64_vs_python']:.1f}×\n"
+        f"  vs Python Ref    : {acf_b['speedup_arm64_vs_python']:.1f}×\n"
         f"  vs Scalar C (-O3): {acf_b['speedup_arm64_vs_scalar_c']:.2f}×\n"
         f"  vs NEON-C (-O3)  : {acf_b['speedup_arm64_vs_neon_c']:.2f}×\n"
         f"LP / OP vs Python  : {lp_b['speedup_arm64_vs_python']:.1f}× / {op_b['speedup_arm64_vs_python']:.1f}×"
@@ -278,13 +304,17 @@ def main() -> None:
         color="#F8FAFC",
         y=0.975,
     )
+    n_firms = bench["dataset"]["n_firms"]
+    n_lags = bench["dataset"]["n_lag_pairs"]
+    frq_arm = bench["hardware"]["cntfrq_arm64_hz"] / 1e6
+    frq_c = bench["hardware"]["cntfrq_c_hz"] / 1e6
     fig.text(
         0.5,
         0.012,
-        "Primary source: Chilean ENIA Manufacturing Panel (1996–2006, 2,544 firm-years, 497 firms, 1,944 lag pairs; CRAN prodest). "
-        "Matched compute-only CNTVCT_EL0 (24 MHz) timings.",
+        f"Primary source: Chilean ENIA Panel (1996–2006, {n_obs:,} firm-years, {n_firms} firms, {n_lags:,} lag pairs; CRAN prodest). "
+        f"Compute-only CNTVCT_EL0 / live CNTFRQ_EL0 ({frq_arm:.0f} MHz ARM64; {frq_c:.0f} MHz Clang C).",
         ha="center",
-        fontsize=8.3,
+        fontsize=8.2,
         color=MUTED,
     )
 

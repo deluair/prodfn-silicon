@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent Python/NumPy/SciPy reference oracle and binary payload generator
+"""Separate Python/NumPy/SciPy reference reimplementation and binary payload generator
 for Olley-Pakes (1996), Levinsohn-Petrin (2003) & Ackerberg-Caves-Frazer (2015)
 production function estimation with firm-clustered block bootstrap.
 
@@ -607,7 +607,7 @@ def run_oracle(payload: PanelPayload, use_scipy: bool = False) -> dict:
     if payload.B >= 2:
         boot_se = np.std(boot_betas, axis=0, ddof=1)
     else:
-        boot_se = np.zeros(D, dtype=np.float64)
+        boot_se = np.full(D, np.nan, dtype=np.float64)
 
     elapsed_s = time.perf_counter() - t0
     full["boot_betas"] = boot_betas

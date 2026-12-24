@@ -1,20 +1,29 @@
-"""Strict Mach-O binary hygiene, disassembly reg-31/NaN safety, manifest SHA-256,
-and zero-personal-path/email leak checks for prodfn-silicon.
+"""Strict Mach-O binary hygiene, disassembly reg-31/NaN safety, arm64.py SP/XZR
+separation, manifest SHA-256, and broad zero-personal-path/email leak checks
+for prodfn-silicon.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
 
+import pytest
+
+from silicon.arm64 import SP, XZR, Arm64Asm
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BIN = ROOT / "dist" / "prodfn_arm64"
 
-TEXT_EXTS = {".py", ".c", ".h", ".md", ".toml", ".json", ".sh"}
-LEAK_RE = re.compile(r"/Users/[A-Za-z0-9_.-]+|/Volumes/[A-Za-z0-9_.-]+|@gmail\.com")
+BINARY_EXTS = {".rda", ".bin", ".jpg", ".jpeg", ".png", ".pyc", ".o"}
+LEAK_RE = re.compile(
+    r"/Users/[A-Za-z0-9_.-]+|/Volumes/[A-Za-z0-9_.-]+|C:\\\\Users\\\\[A-Za-z0-9_.-]+|"
+    r"@gmail\.com|dotfiles/bin"
+)
 
 
 def test_binary_size_and_permissions() -> None:
@@ -40,6 +49,31 @@ def test_valid_adhoc_codesign() -> None:
     assert res.returncode == 0, f"codesign verification failed: {res.stderr}"
 
 
+def test_arm64_sp_xzr_distinct_in_mov_and_alu() -> None:
+    """XZR and SP must never alias in Arm64Asm.mov() or immediate/register ALU helpers."""
+    assert SP is not XZR
+
+    asm_xzr = Arm64Asm()
+    asm_xzr.mov(2, XZR)
+    # ORR X2, XZR, XZR = 0xAA1F03E2
+    assert asm_xzr.words == [0xAA1F03E2]
+
+    asm_sp = Arm64Asm()
+    asm_sp.mov(2, SP)
+    # ADD X2, SP, #0 = 0x910003E2
+    assert asm_sp.words == [0x910003E2]
+
+    asm_err = Arm64Asm()
+    with pytest.raises(ValueError, match="Ambiguous register 31"):
+        asm_err.mov(2, 31)
+    with pytest.raises(ValueError, match="SP and XZR"):
+        asm_err.mov(SP, XZR)
+    with pytest.raises(ValueError, match="SP, not XZR"):
+        asm_err.add_imm(2, XZR, 8)
+    with pytest.raises(ValueError, match="XZR, not SP"):
+        asm_err.add(2, 3, SP)
+
+
 def test_disassembly_neon_reg31_nan_and_x18_safety() -> None:
     dis = subprocess.check_output(["otool", "-tvj", str(BIN)], text=True)
     lines = [ln for ln in dis.splitlines() if ln.startswith("00000001")]
@@ -63,7 +97,6 @@ def test_disassembly_neon_reg31_nan_and_x18_safety() -> None:
     prev_was_fcmp = False
     for ln in lines:
         low = ln.lower()
-        # Extract mnemonic + operands after hex word
         parts = low.split("\t")
         if len(parts) < 3:
             continue
@@ -73,7 +106,6 @@ def test_disassembly_neon_reg31_nan_and_x18_safety() -> None:
         if mnem == "mov" and "xzr" in ops:
             reg31_bad.append(ln)
         if mnem in ("sub", "subs", "add", "adds") and re.search(r",\s*sp(\s|$|,)", ops):
-            # Only `add xD, sp, #imm` / `sub sp, sp, #imm` (SP as Rn) are valid, never SP as Rm (3rd operand)!
             op_list = [o.strip() for o in ops.split(",")]
             if len(op_list) >= 3 and op_list[2] == "sp":
                 reg31_bad.append(ln)
@@ -88,7 +120,7 @@ def test_disassembly_neon_reg31_nan_and_x18_safety() -> None:
     assert len(unordered_fp_branch) == 0, f"Unordered b.lt/b.le after fcmp: {unordered_fp_branch}"
 
 
-def test_pinned_manifest_hashes_readonly() -> None:
+def test_pinned_manifest_hashes_readonly_and_gitattributes() -> None:
     manifest = json.loads((ROOT / "data" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["n_obs"] == 2544 and manifest["n_firms"] == 497 and manifest["n_lag_pairs"] == 1944
     for rel_path, meta in manifest["files"].items():
@@ -99,10 +131,21 @@ def test_pinned_manifest_hashes_readonly() -> None:
         assert actual_bytes == meta["bytes"], f"{rel_path}: byte mismatch {actual_bytes} != {meta['bytes']}"
         assert actual_sha == meta["sha256"], f"{rel_path}: sha256 mismatch {actual_sha} != {meta['sha256']}"
 
+    gitattr = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    assert "*.rda binary" in gitattr, ".gitattributes must mark *.rda as binary"
+
 
 def test_zero_personal_leaks_and_zero_github_workflows() -> None:
     workflows_dir = ROOT / ".github" / "workflows"
     assert not workflows_dir.exists(), ".github/workflows must not exist (CI is local)"
+
+    # Build dynamic host-user pattern without hardcoding any personal identifier in tracked source
+    host_tokens = {
+        tok
+        for tok in (os.environ.get("USER", ""), pathlib.Path.home().name)
+        if tok and len(tok) >= 4
+    }
+    host_re = re.compile(r"\b(?:" + "|".join(re.escape(t) for t in sorted(host_tokens)) + r")\b") if host_tokens else None
 
     leaks: list[str] = []
     for p in ROOT.rglob("*"):
@@ -111,14 +154,20 @@ def test_zero_personal_leaks_and_zero_github_workflows() -> None:
         rel = p.relative_to(ROOT)
         if any(part in {".git", ".venv", "__pycache__", "build", ".pytest_cache"} for part in rel.parts):
             continue
-        if p.suffix not in TEXT_EXTS:
+        if rel.parts[0] == "dist" or p.suffix.lower() in BINARY_EXTS:
             continue
-        text = p.read_text(encoding="utf-8", errors="ignore")
+        raw = p.read_bytes()
+        if b"\x00" in raw[:4096]:
+            continue
+        text = raw.decode("utf-8", errors="ignore")
         for lineno, line in enumerate(text.splitlines(), start=1):
+            if rel.as_posix() == "tests/test_binary_hygiene.py" and ("LEAK_RE" in line or "dotfiles/bin" in line):
+                continue
             m = LEAK_RE.search(line)
             if m:
-                # Allow the literal regex definition in this test file itself
-                if rel.as_posix() == "tests/test_binary_hygiene.py" and "LEAK_RE" in line:
-                    continue
                 leaks.append(f"{rel}:{lineno}: {m.group(0)}")
-    assert len(leaks) == 0, f"Personal path/email leaks detected: {leaks}"
+            if host_re is not None:
+                hm = host_re.search(line)
+                if hm:
+                    leaks.append(f"{rel}:{lineno}: host-token({hm.group(0)})")
+    assert len(leaks) == 0, f"Personal path/email/user leaks detected: {leaks}"

@@ -44,19 +44,34 @@ static inline uint64_t splitmix64_next(uint64_t *state) {
 }
 
 static int solve_gepp(double *A, double *b, uint64_t n) {
+    double max_a = 0.0;
+    for (uint64_t idx = 0; idx < n * n; ++idx) {
+        double v = A[idx];
+        if (!isfinite(v)) return 1;
+        double av = fabs(v);
+        if (av > max_a) max_a = av;
+    }
+    for (uint64_t idx = 0; idx < n; ++idx) {
+        if (!isfinite(b[idx])) return 1;
+    }
+    if (!(max_a > 0.0)) return 1;
+    double piv_thresh = max_a * 1e-14;
+
     for (uint64_t k = 0; k < n; ++k) {
         uint64_t best = k;
-        double best_abs = fabs(A[k * n + k]);
-        if (isnan(best_abs)) return 1;
+        double a_kk = A[k * n + k];
+        if (!isfinite(a_kk)) return 1;
+        double best_abs = fabs(a_kk);
         for (uint64_t r = k + 1; r < n; ++r) {
-            double v = fabs(A[r * n + k]);
-            if (isnan(v)) return 1;
+            double a_rk = A[r * n + k];
+            if (!isfinite(a_rk)) return 1;
+            double v = fabs(a_rk);
             if (v > best_abs) {
                 best_abs = v;
                 best = r;
             }
         }
-        if (!(best_abs > 1e-14)) return 1;
+        if (!(best_abs > piv_thresh)) return 1;
         if (best != k) {
             for (uint64_t j = k; j < n; ++j) {
                 double t = A[k * n + j];
@@ -71,6 +86,7 @@ static int solve_gepp(double *A, double *b, uint64_t n) {
         double bk = b[k];
         for (uint64_t i = k + 1; i < n; ++i) {
             double factor = A[i * n + k] / piv;
+            if (!isfinite(factor)) return 1;
             b[i] -= factor * bk;
             double *row_i = &A[i * n];
             const double *row_k = &A[k * n];
@@ -435,6 +451,9 @@ static void run_single_estimation(Ctx *ctx) {
         const double *xa = ctx->X1 + a * N;
         for (uint64_t i = 0; i < N; ++i) ctx->phi[i] += ga * xa[i];
     }
+    for (uint64_t i = 0; i < N; ++i) {
+        if (!isfinite(ctx->phi[i])) exit(13);
+    }
 
     const uint64_t n = ctx->cur_n_lag;
     for (uint64_t r = 0; r < n; ++r) {
@@ -533,7 +552,8 @@ int main(int argc, char **argv) {
     if (ctx.method > 1 || ctx.N < 4 || ctx.N > 1000000 || ctx.G < 2 || ctx.G > ctx.N ||
         ctx.N_lag < 4 || ctx.N_lag >= ctx.N || ctx.n_free < 1 || ctx.n_free > 4 ||
         ctx.n_state < 1 || ctx.n_state > 4 || ctx.D > 6 || ctx.K1 < 1 + ctx.D ||
-        ctx.K1 > 64 || ctx.B > 100000 || ctx.max_iter < 1 || ctx.max_iter > 10000) {
+        ctx.K1 > 64 || ctx.B > 100000 || ctx.max_iter < 1 || ctx.max_iter > 10000 ||
+        (ctx.flags & ~FLAG_EVAL_ONLY) != 0) {
         return 10;
     }
     if (!isfinite(ctx.step) || !(ctx.step > 0.0) || !isfinite(ctx.xtol) || !(ctx.xtol >= 0.0) ||
@@ -652,11 +672,12 @@ int main(int argc, char **argv) {
     ctx.w_tot = (double)ctx.N_lag;
 
     run_single_estimation(&ctx);
+    double full_q_obj = ctx.cur_q_obj;
 
     uint64_t *oh = (uint64_t *)out_buf;
     oh[0] = MAGIC_OUT;
     oh[3] = ctx.cur_n_iter;
-    memcpy(out_buf + 32, &ctx.cur_q_obj, 8);
+    memcpy(out_buf + 32, &full_q_obj, 8);
     memcpy(out_buf + 40, ctx.markov_c, 32);
     double *out_beta = (double *)(out_buf + 72);
     double *out_se = out_beta + ctx.D;
@@ -664,6 +685,8 @@ int main(int argc, char **argv) {
     double *out_eps = out_phi + ctx.N;
     double *out_omega = out_eps + ctx.N;
     double *out_boot = out_omega + ctx.N;
+
+    for (uint64_t j = 0; j < ctx.D; ++j) out_se[j] = NAN;
 
     memcpy(out_beta, ctx.beta_tmp, ctx.D * sizeof(double));
     memcpy(out_phi, ctx.phi, ctx.N * sizeof(double));
@@ -750,7 +773,7 @@ int main(int argc, char **argv) {
     close(ofd);
 
     printf("PRODFN_C_SCALAR Q_OBJ=%.9f TICKS=%llu FREQ=%llu\n",
-           ctx.cur_q_obj, (unsigned long long)oh[1], (unsigned long long)cntfrq);
+           full_q_obj, (unsigned long long)oh[1], (unsigned long long)cntfrq);
     for (uint64_t j = 0; j < ctx.D; ++j) {
         printf("BETA_%llu=%.9f SE=%.9f\n", (unsigned long long)j, out_beta[j], out_se[j]);
     }

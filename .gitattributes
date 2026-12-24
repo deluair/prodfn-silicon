@@ -9,6 +9,7 @@
 *.toml text eol=lf
 *.do text eol=lf
 *.bin binary
+*.rda binary
 *.jpg binary
 *.png binary
 dist/* binary

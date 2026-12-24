@@ -8,10 +8,26 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Callable
+from typing import Self
 
-# Register constants
-XZR = 31
-SP = 31
+
+class _Reg31(int):
+    """Distinct register-31 sentinel so SP and XZR never alias."""
+
+    _name: str
+
+    def __new__(cls, name: str) -> Self:
+        obj = super().__new__(cls, 31)
+        obj._name = name
+        return obj
+
+    def __repr__(self) -> str:
+        return self._name
+
+
+# Register constants (SP and XZR are distinct objects encoding as 31)
+XZR = _Reg31("XZR")
+SP = _Reg31("SP")
 FP = 29
 LR = 30
 
@@ -124,8 +140,15 @@ class Arm64Asm:
                     self.movk(rd, c, idx * 16)
 
     def mov(self, rd: int, rm: int) -> None:
-        """64-bit register move (ORR Xd, XZR, Xm; or ADD Xd, Xm, #0 if SP involved)."""
-        if rd == SP or rm == SP:
+        """64-bit register move (ORR Xd, XZR, Xm; or ADD Xd, Xm, #0 if SP involved).
+
+        SP and XZR are distinct sentinels; raw integer 31 is rejected as ambiguous.
+        """
+        if (rd == 31 and not isinstance(rd, _Reg31)) or (rm == 31 and not isinstance(rm, _Reg31)):
+            raise ValueError("Ambiguous register 31 in mov(): pass SP or XZR explicitly")
+        if rd is SP or rm is SP:
+            if rd is XZR or rm is XZR:
+                raise ValueError("Cannot mov directly between SP and XZR")
             self.add_imm(rd, rm, 0)
         else:
             self.emit(0xAA0003E0 | (_check_reg(rm) << 16) | _check_reg(rd))
@@ -134,11 +157,15 @@ class Arm64Asm:
 
     def add_imm(self, rd: int, rn: int, imm12: int, shift12: bool = False) -> None:
         assert 0 <= imm12 < 4096
+        if rd is XZR or rn is XZR:
+            raise ValueError("ADD immediate encodes register 31 as SP, not XZR")
         sh = 1 if shift12 else 0
         self.emit(0x91000000 | (sh << 22) | (imm12 << 10) | (_check_reg(rn) << 5) | _check_reg(rd))
 
     def sub_imm(self, rd: int, rn: int, imm12: int, shift12: bool = False) -> None:
         assert 0 <= imm12 < 4096
+        if rd is XZR or rn is XZR:
+            raise ValueError("SUB immediate encodes register 31 as SP, not XZR")
         sh = 1 if shift12 else 0
         self.emit(0xD1000000 | (sh << 22) | (imm12 << 10) | (_check_reg(rn) << 5) | _check_reg(rd))
 
@@ -174,15 +201,21 @@ class Arm64Asm:
 
     def add(self, rd: int, rn: int, rm: int, shift_lsl: int = 0) -> None:
         assert 0 <= shift_lsl < 64
+        if rd is SP or rn is SP or rm is SP:
+            raise ValueError("Shifted-register ADD encodes register 31 as XZR, not SP")
         w = 0x8B000000 | (_check_reg(rm) << 16) | (shift_lsl << 10) | (_check_reg(rn) << 5) | _check_reg(rd)
         self.emit(w)
 
     def sub(self, rd: int, rn: int, rm: int, shift_lsl: int = 0) -> None:
         assert 0 <= shift_lsl < 64
+        if rd is SP or rn is SP or rm is SP:
+            raise ValueError("Shifted-register SUB encodes register 31 as XZR, not SP")
         w = 0xCB000000 | (_check_reg(rm) << 16) | (shift_lsl << 10) | (_check_reg(rn) << 5) | _check_reg(rd)
         self.emit(w)
 
     def subs(self, rd: int, rn: int, rm: int) -> None:
+        if rd is SP or rn is SP or rm is SP:
+            raise ValueError("Shifted-register SUBS encodes register 31 as XZR, not SP")
         self.emit(0xEB000000 | (_check_reg(rm) << 16) | (_check_reg(rn) << 5) | _check_reg(rd))
 
     def cmp(self, rn: int, rm: int) -> None:
