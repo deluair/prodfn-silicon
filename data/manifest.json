@@ -1,0 +1,39 @@
+{
+  "dataset": "Chilean Manufacturing Plants Panel (ENIA 1996-2006)",
+  "source_package": "prodest (CRAN)",
+  "source_url": "https://raw.githubusercontent.com/cran/prodest/master/data/chilean.rda",
+  "primary_citation": "Instituto Nacional de Estadisticas de Chile (ENIA); distributed in Rovigatti & Mollisi (2018), Stata Journal 18(3): 618-662.",
+  "methodological_citations": [
+    "Olley, G. S., & Pakes, A. (1996). The Dynamics of Productivity in the Telecommunications Equipment Industry. Econometrica, 64(6), 1263-1297.",
+    "Levinsohn, J., & Petrin, A. (2003). Estimating Production Functions Using Inputs to Control for Unobservables. Review of Economic Studies, 70(2), 317-341.",
+    "Ackerberg, D. A., Caves, K., & Frazer, G. (2015). Identification Properties of Recent Production Function Estimators. Econometrica, 83(6), 2411-2451.",
+    "Rovigatti, G., & Mollisi, V. (2018). Theory and practice of total-factor productivity estimation: The control function approach using Stata. The Stata Journal, 18(3), 618-662."
+  ],
+  "n_obs": 2544,
+  "n_firms": 497,
+  "n_lag_pairs": 1944,
+  "years": [
+    1996,
+    2006
+  ],
+  "columns": [
+    "idvar",
+    "timevar",
+    "Y",
+    "sX",
+    "fX1",
+    "fX2",
+    "pX",
+    "inv"
+  ],
+  "files": {
+    "data/chilean.rda": {
+      "bytes": 61756,
+      "sha256": "bf8795523283d54dced6b8569edae7510fb00c89effdb1890c40fad03a55573e"
+    },
+    "data/chilean.csv": {
+      "bytes": 248204,
+      "sha256": "ba3db35eed094522dbdb55332f3bd2ec0299dc903e11773f545356e7582470de"
+    }
+  }
+}

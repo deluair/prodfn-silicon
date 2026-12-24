@@ -1,0 +1,475 @@
+{
+  "hardware": {
+    "cpu_brand": "Apple M4",
+    "os": "Darwin 25.6.0",
+    "arch": "arm64",
+    "clang": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "cntfrq_hz": 24000000,
+    "cntvct_resolution_ns": 41.666666666666664
+  },
+  "binary": {
+    "path": "dist/prodfn_arm64",
+    "total_bytes": 16633,
+    "instruction_count": 2600,
+    "neon_2d_count": 112,
+    "sha256": "a89894ffab3d9a09d44b0f7609c8c05175a575477b3a6734c4aee650b053f6f8"
+  },
+  "dataset": {
+    "name": "Chilean Manufacturing Plants Panel (ENIA 1996-2006)",
+    "source": "CRAN prodest (chilean.rda)",
+    "n_obs": 2544,
+    "n_firms": 497,
+    "n_lag_pairs": 1944
+  },
+  "stata_oracle": {
+    "stata_found": true,
+    "prodest_installed": false,
+    "note": "StataNow 19.5 SE detected on host; community package `prodest` is not installed, so verification uses our independent Python NumPy/SciPy oracle matching cran/prodest equations."
+  },
+  "parity": {
+    "OP": {
+      "stage1_K1": 12,
+      "fixed_theta_eval": {
+        "err_phi_vs_python": 6.536993168992922e-13,
+        "err_eps_vs_python": 6.536993168992922e-13,
+        "err_q_abs_vs_python": 1.4551915228366852e-11,
+        "err_q_rel_vs_python": 1.4624211736002593e-14,
+        "err_markov_c_vs_python": 4.227729277772596e-13,
+        "err_phi_vs_neon_c": 0.0,
+        "err_q_abs_vs_neon_c": 0.0,
+        "parity_class": "A"
+      },
+      "point_estimate": {
+        "err_beta_vs_python": 7.15255737138154e-08,
+        "err_beta_vs_scipy": 8.612871177371417e-08,
+        "err_beta_vs_neon_c": 1.1102230246251565e-16,
+        "err_beta_vs_scalar_c": 5.960464477539063e-08,
+        "err_omega_vs_python": 1.3029713681333988e-06,
+        "parity_class_vs_neon_c": "A",
+        "parity_class_vs_python": "C"
+      },
+      "bootstrap_b500": {
+        "B": 500,
+        "seed": 20261224,
+        "err_se_vs_python": 1.6345359787894864e-10,
+        "err_se_vs_neon_c": 5.039826680985904e-10,
+        "err_se_vs_scalar_c": 1.765566616518388e-09,
+        "parity_class_vs_neon_c": "B",
+        "parity_class_vs_python": "B"
+      }
+    },
+    "LP": {
+      "stage1_K1": 12,
+      "fixed_theta_eval": {
+        "err_phi_vs_python": 8.206768598029157e-13,
+        "err_eps_vs_python": 8.206768598029157e-13,
+        "err_q_abs_vs_python": 1.1482370609883219e-11,
+        "err_q_rel_vs_python": 1.536067036995739e-14,
+        "err_markov_c_vs_python": 4.654054919228656e-13,
+        "err_phi_vs_neon_c": 5.329070518200751e-15,
+        "err_q_abs_vs_neon_c": 1.1368683772161603e-13,
+        "parity_class": "A"
+      },
+      "point_estimate": {
+        "err_beta_vs_python": 1.4714896662271215e-08,
+        "err_beta_vs_scipy": 5.364418173559038e-09,
+        "err_beta_vs_neon_c": 2.7755575615628914e-17,
+        "err_beta_vs_scalar_c": 6.873160601772454e-08,
+        "err_omega_vs_python": 2.6805991382161665e-07,
+        "parity_class_vs_neon_c": "A",
+        "parity_class_vs_python": "C"
+      },
+      "bootstrap_b500": {
+        "B": 500,
+        "seed": 20261224,
+        "err_se_vs_python": 2.3402529567007058e-09,
+        "err_se_vs_neon_c": 3.678473498025525e-11,
+        "err_se_vs_scalar_c": 2.9581425989300136e-09,
+        "parity_class_vs_neon_c": "B",
+        "parity_class_vs_python": "B"
+      }
+    },
+    "ACF": {
+      "stage1_K1": 35,
+      "fixed_theta_eval": {
+        "err_phi_vs_python": 6.750155989720952e-14,
+        "err_eps_vs_python": 6.750155989720952e-14,
+        "err_q_abs_vs_python": 4.9046595777813007e-17,
+        "err_q_rel_vs_python": 4.9046595777813007e-17,
+        "err_markov_c_vs_python": 3.574918139293004e-14,
+        "err_phi_vs_neon_c": 0.0,
+        "err_q_abs_vs_neon_c": 0.0,
+        "parity_class": "A"
+      },
+      "point_estimate": {
+        "err_beta_vs_python": 1.3678328081301316e-08,
+        "err_beta_vs_scipy": 3.61162980910823e-08,
+        "err_beta_vs_neon_c": 0.0,
+        "err_beta_vs_scalar_c": 1.6291130083834204e-08,
+        "err_omega_vs_python": 6.594961554640122e-08,
+        "parity_class_vs_neon_c": "A",
+        "parity_class_vs_python": "C"
+      },
+      "bootstrap_b500": {
+        "B": 500,
+        "seed": 20261224,
+        "err_se_vs_python": 4.2304592010045106e-08,
+        "err_se_vs_neon_c": 1.531601796778137e-08,
+        "err_se_vs_scalar_c": 3.5023375616338726e-08,
+        "parity_class_vs_neon_c": "C",
+        "parity_class_vs_python": "C"
+      }
+    }
+  },
+  "empirical_estimates": {
+    "OLS": {
+      "param_names": [
+        "fX1 (skilled labor)",
+        "fX2 (unskilled labor)",
+        "sX (capital)"
+      ],
+      "beta_hat": [
+        0.45786174785470707,
+        0.36524842735738844,
+        0.32056647505622354
+      ],
+      "se": [
+        0.03791053810571404,
+        0.03100974087120734,
+        0.029007025707796952
+      ],
+      "se_type": "Liang-Zeger firm-clustered",
+      "rts": 1.143676650268319,
+      "omega_summary": {
+        "mean": 7.8389179899295245,
+        "std": 0.7783066887006975,
+        "p10": 6.914654839165644,
+        "p50": 7.774005813436886,
+        "p90": 8.82948159375247,
+        "p90_p10": 1.9148267545868265
+      }
+    },
+    "OP": {
+      "param_names": [
+        "fX1 (skilled labor)",
+        "fX2 (unskilled labor)",
+        "sX (capital)"
+      ],
+      "beta_hat": [
+        0.3189106616803938,
+        0.2577059951913453,
+        0.1617505550384522
+      ],
+      "se": [
+        0.039252440054974025,
+        0.03134251761357616,
+        0.04364506966542103
+      ],
+      "ci95_normal": [
+        [
+          0.24197587917264468,
+          0.3958454441881429
+        ],
+        [
+          0.196274660668736,
+          0.3191373297139546
+        ],
+        [
+          0.07620621849422698,
+          0.24729489158267742
+        ]
+      ],
+      "ci95_percentile": [
+        [
+          0.2438228634670883,
+          0.3928516734279394
+        ],
+        [
+          0.19804228741441027,
+          0.31936430368469987
+        ],
+        [
+          0.10919181162491441,
+          0.28174334501847625
+        ]
+      ],
+      "se_type": "Firm-clustered block bootstrap (B=1,000, SplitMix64 seed=20261224)",
+      "q_obj": 994.0932973159922,
+      "markov_c": [
+        10.129249621279103,
+        0.9813482746853799,
+        0.04456551078764591,
+        -0.018089766605787955
+      ],
+      "n_iter_full": 31,
+      "rts": 0.7383672119101912,
+      "omega_summary": {
+        "mean": 10.118565968976425,
+        "std": 0.580852228513259,
+        "p10": 9.544253575749455,
+        "p50": 9.971745619642288,
+        "p90": 10.884303643239983,
+        "p90_p10": 1.3400500674905285
+      }
+    },
+    "LP": {
+      "param_names": [
+        "fX1 (skilled labor)",
+        "fX2 (unskilled labor)",
+        "sX (capital)"
+      ],
+      "beta_hat": [
+        0.20111511160814294,
+        0.1696221546317735,
+        0.12003581225872041
+      ],
+      "se": [
+        0.026814477995491783,
+        0.022263007328374062,
+        0.03523869745858774
+      ],
+      "ci95_normal": [
+        [
+          0.14855873473697906,
+          0.2536714884793068
+        ],
+        [
+          0.12598666026816033,
+          0.21325764899538666
+        ],
+        [
+          0.050967965239888446,
+          0.18910365927755238
+        ]
+      ],
+      "ci95_percentile": [
+        [
+          0.1505295348978489,
+          0.25526694477416334
+        ],
+        [
+          0.12899430399296813,
+          0.2173193214133075
+        ],
+        [
+          0.0649361299257726,
+          0.20282970957458016
+        ]
+      ],
+      "se_type": "Firm-clustered block bootstrap (B=1,000, SplitMix64 seed=20261224)",
+      "q_obj": 743.0995596358789,
+      "markov_c": [
+        10.949721884385081,
+        0.991931219623653,
+        0.043284896914234886,
+        -0.016186506340721347
+      ],
+      "n_iter_full": 31,
+      "rts": 0.49077307849863683,
+      "omega_summary": {
+        "mean": 10.961719373549483,
+        "std": 0.8770803544742475,
+        "p10": 9.988892059955141,
+        "p50": 10.790604733451293,
+        "p90": 12.191281169517865,
+        "p90_p10": 2.2023891095627235
+      }
+    },
+    "ACF": {
+      "param_names": [
+        "fX1 (skilled labor)",
+        "fX2 (unskilled labor)",
+        "sX (capital)"
+      ],
+      "beta_hat": [
+        0.15272443589036977,
+        0.14479938661183375,
+        0.1444129180330555
+      ],
+      "se": [
+        0.08953807981344089,
+        0.05858956168094545,
+        0.06363575617130435
+      ],
+      "ci95_normal": [
+        [
+          -0.022770200543974384,
+          0.3282190723247139
+        ],
+        [
+          0.029963845717180665,
+          0.25963492750648687
+        ],
+        [
+          0.019686835937298988,
+          0.26913900012881203
+        ]
+      ],
+      "ci95_percentile": [
+        [
+          -0.008745099565185181,
+          0.22297264220517674
+        ],
+        [
+          0.0046824060062609085,
+          0.19686902946268425
+        ],
+        [
+          0.08378128316766849,
+          0.31394148043250747
+        ]
+      ],
+      "se_type": "Firm-clustered block bootstrap (B=1,000, SplitMix64 seed=20261224)",
+      "q_obj": 4.512966589820101e-05,
+      "markov_c": [
+        10.794659460701336,
+        1.002529148235004,
+        0.03755619367478467,
+        -0.015138613085545044
+      ],
+      "n_iter_full": 108,
+      "rts": 0.44193674053525905,
+      "omega_summary": {
+        "mean": 10.804610541738608,
+        "std": 0.901209639749933,
+        "p10": 9.77836976373801,
+        "p50": 10.651061740971418,
+        "p90": 12.0018225620814,
+        "p90_p10": 2.2234527983433914
+      }
+    }
+  },
+  "benchmarks_b1000": {
+    "OP": {
+      "B": 1000,
+      "reps": 3,
+      "interleaved": true,
+      "trials_ms": {
+        "arm64_neon": [
+          149.123625,
+          149.23895833333333,
+          149.40041666666667
+        ],
+        "neon_c": [
+          151.725714,
+          152.02239,
+          152.036908
+        ],
+        "scalar_c": [
+          221.03123499999998,
+          221.350077,
+          221.165472
+        ],
+        "python_numpy": [
+          2768.42887501698,
+          2773.1192909996025,
+          2788.144291000208
+        ]
+      },
+      "median_ms": {
+        "arm64_neon": 149.23895833333333,
+        "neon_c": 152.02239,
+        "scalar_c": 221.165472,
+        "python_numpy": 2773.1192909996025
+      },
+      "boot_per_sec": {
+        "arm64_neon": 6700.663226062229,
+        "neon_c": 6577.97841489007,
+        "scalar_c": 4521.5014394290265,
+        "python_numpy": 360.6047540924713
+      },
+      "speedup_arm64_vs_neon_c": 1.0186508382110904,
+      "speedup_arm64_vs_scalar_c": 1.4819553451050957,
+      "speedup_arm64_vs_python": 18.5817384546848,
+      "cntfrq_hz": 24000000
+    },
+    "LP": {
+      "B": 1000,
+      "reps": 3,
+      "interleaved": true,
+      "trials_ms": {
+        "arm64_neon": [
+          151.795875,
+          151.97,
+          151.87429166666666
+        ],
+        "neon_c": [
+          154.890852,
+          155.016714,
+          154.874709
+        ],
+        "scalar_c": [
+          225.486593,
+          224.578149,
+          223.649372
+        ],
+        "python_numpy": [
+          2841.395499999635,
+          2828.6261660105083,
+          2840.8549999876413
+        ]
+      },
+      "median_ms": {
+        "arm64_neon": 151.87429166666666,
+        "neon_c": 154.890852,
+        "scalar_c": 224.578149,
+        "python_numpy": 2840.8549999876413
+      },
+      "boot_per_sec": {
+        "arm64_neon": 6584.392849020147,
+        "neon_c": 6456.159205580457,
+        "scalar_c": 4452.792956272874,
+        "python_numpy": 352.0067022091414
+      },
+      "speedup_arm64_vs_neon_c": 1.0198622182874377,
+      "speedup_arm64_vs_scalar_c": 1.478710758321781,
+      "speedup_arm64_vs_python": 18.705305347021753,
+      "cntfrq_hz": 24000000
+    },
+    "ACF": {
+      "B": 1000,
+      "reps": 3,
+      "interleaved": true,
+      "trials_ms": {
+        "arm64_neon": [
+          541.9765416666667,
+          555.4704166666667,
+          554.8335833333333
+        ],
+        "neon_c": [
+          651.6214110000001,
+          663.220358,
+          645.1746189999999
+        ],
+        "scalar_c": [
+          856.533365,
+          842.1856869999999,
+          846.350536
+        ],
+        "python_numpy": [
+          9117.367332975846,
+          9132.2770830011,
+          9123.81412499235
+        ]
+      },
+      "median_ms": {
+        "arm64_neon": 554.8335833333333,
+        "neon_c": 651.6214110000001,
+        "scalar_c": 846.350536,
+        "python_numpy": 9123.81412499235
+      },
+      "boot_per_sec": {
+        "arm64_neon": 1802.3422338499997,
+        "neon_c": 1534.6334284279678,
+        "scalar_c": 1181.5435300911772,
+        "python_numpy": 109.60328501879015
+      },
+      "speedup_arm64_vs_neon_c": 1.174444789526229,
+      "speedup_arm64_vs_scalar_c": 1.5254133156743848,
+      "speedup_arm64_vs_python": 16.444235531270895,
+      "cntfrq_hz": 24000000
+    }
+  }
+}
